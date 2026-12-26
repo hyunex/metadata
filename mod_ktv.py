@@ -26,7 +26,9 @@ def sort_ktv_series(series):
         base, no = (match.group('base'), int(match.group('no'))) if match else (title, 1)
         parsed.append((no, re.sub(r'\W', '', base).lower(), item))
     numbers = [no for no, _, _ in parsed]
-    if len({base for _, base, _ in parsed}) != 1 or sorted(numbers) != list(range(1, len(series) + 1)):
+    # '서바이벌 오디션 K팝스타 시즌3'처럼 앞에 수식어가 붙은 제목도 같은 작품으로 본다
+    shortest = min((base for _, base, _ in parsed), key=len)
+    if not shortest or any(not base.endswith(shortest) for _, base, _ in parsed) or sorted(numbers) != list(range(1, len(series) + 1)):
         return series
     if numbers == sorted(numbers):
         return series
