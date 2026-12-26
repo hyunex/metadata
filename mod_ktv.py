@@ -10,6 +10,29 @@ from .setup import *
 TVING_EPISODE_TO_PROGRAM = {}
 
 
+def sort_ktv_series(series):
+    """Daum의 시리즈 목록이 시즌 1~N을 빠짐없이 담고 있는데 순서만 섞여 있으면 시즌 순으로 정렬한다.
+
+    예) 헬로 카봇: 1, 7, 8, ... 17, 2, 3, 4, 5, 6
+    목록의 N번째를 시즌 N으로 쓰는 쪽(Plex 에이전트 등)에서 다른 시즌의 정보가 들어가는 것을 막는다.
+    제목으로 시즌을 확실히 알 수 없거나 빠진 시즌이 있으면 원래 목록을 그대로 돌려준다.
+    """
+    if not isinstance(series, list) or len(series) < 2:
+        return series
+    parsed = []
+    for item in series:
+        title = str((item.get('title') if isinstance(item, dict) else None) or '').strip()
+        match = re.match(r'^(?P<base>.*?\D)\s*시즌\s*(?P<no>\d{1,2})(?!\d)', title) or re.match(r'^(?P<base>.*?\D)\s*(?P<no>\d{1,2})$', title)
+        base, no = (match.group('base'), int(match.group('no'))) if match else (title, 1)
+        parsed.append((no, re.sub(r'\W', '', base).lower(), item))
+    numbers = [no for no, _, _ in parsed]
+    if len({base for _, base, _ in parsed}) != 1 or sorted(numbers) != list(range(1, len(series) + 1)):
+        return series
+    if numbers == sorted(numbers):
+        return series
+    return [dict(item, season=no) for no, _, item in sorted(parsed, key=lambda x: x[0])]
+
+
 def find_tving_program_code(tving_id, title):
     """
     Daum의 티빙 링크가 프로그램(P)이 아닌 회차(E) 코드일 때 프로그램 코드를 찾는다.
@@ -186,6 +209,8 @@ class ModuleKtv(PluginModuleBase):
             site_data = self.module_map[site].search(keyword)
             if site_data['ret'] == 'success':
                 ret[site] = site_data['data']
+                if site == 'daum' and isinstance(ret[site], dict) and ret[site].get('series'):
+                    ret[site] = dict(ret[site], series=sort_ktv_series(ret[site]['series']))
                 #logger.info(u'KTV 검색어 : %s site : %s 매칭', keyword, site)
                 if manual:
                     continue
