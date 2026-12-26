@@ -27,10 +27,11 @@ KTV_SERIES_TABLE = {
 def get_ktv_series(keyword, series):
     """시리즈 표에 있는 프로그램이면 표의 순서대로, 아니면 Daum의 목록을 정렬해 돌려준다."""
     name = re.sub(r'\(\d{4}\)|\W', '', str(keyword or '').split('|')[0]).lower()
-    table = KTV_SERIES_TABLE.get(name)
+    found = {item.get('code'): item for item in series or [] if isinstance(item, dict)}
+    # 후속작 제목으로 검색한 경우도 있으므로 검색어로 못 찾으면 받은 시리즈의 코드로 찾는다
+    table = KTV_SERIES_TABLE.get(name) or next((rows for rows in KTV_SERIES_TABLE.values() if any(row[0] in found for row in rows)), None)
     if not table:
         return sort_ktv_series(series)
-    found = {item.get('code'): item for item in series or [] if isinstance(item, dict)}
     return [dict(found.get(code) or {'status': -1, 'studio': '', 'thumb': ''}, code=code, title=title, date=date, year=int(date[:4]), season=no)
             for no, (code, title, date) in enumerate(table, start=1)]
 
