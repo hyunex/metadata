@@ -10,6 +10,31 @@ from .setup import *
 TVING_EPISODE_TO_PROGRAM = {}
 
 
+# Daum이 한 프로그램을 여러 묶음으로 나눠 주어 검색만으로는 시즌 전체를 알 수 없는 경우의 시리즈 표
+# {괄호와 기호를 뺀 검색어: [(Daum 코드, 제목, 시작일), ...]} 목록의 N번째가 시즌 N
+KTV_SERIES_TABLE = {
+    '식스센스': [
+        ('KD89068', '식스센스', '2020-09-01'),
+        ('KD91202', '식스센스 2', '2021-06-01'),
+        ('KD93213', '식스센스 3', '2022-03-01'),
+        ('KD102486', '식스센스: 시티투어', '2025-02-01'),
+        ('KD104367', '식스센스: 시티투어2', '2025-10-01'),
+        ('KD105889', '식스센스: B사이드', '2026-09-01'),
+    ],
+}
+
+
+def get_ktv_series(keyword, series):
+    """시리즈 표에 있는 프로그램이면 표의 순서대로, 아니면 Daum의 목록을 정렬해 돌려준다."""
+    name = re.sub(r'\(\d{4}\)|\W', '', str(keyword or '').split('|')[0]).lower()
+    table = KTV_SERIES_TABLE.get(name)
+    if not table:
+        return sort_ktv_series(series)
+    found = {item.get('code'): item for item in series or [] if isinstance(item, dict)}
+    return [dict(found.get(code) or {'status': -1, 'studio': '', 'thumb': ''}, code=code, title=title, date=date, year=int(date[:4]), season=no)
+            for no, (code, title, date) in enumerate(table, start=1)]
+
+
 def sort_ktv_series(series):
     """Daum의 시리즈 목록이 시즌 1~N을 빠짐없이 담고 있는데 순서만 섞여 있으면 시즌 순으로 정렬한다.
 
@@ -212,7 +237,7 @@ class ModuleKtv(PluginModuleBase):
             if site_data['ret'] == 'success':
                 ret[site] = site_data['data']
                 if site == 'daum' and isinstance(ret[site], dict) and ret[site].get('series'):
-                    ret[site] = dict(ret[site], series=sort_ktv_series(ret[site]['series']))
+                    ret[site] = dict(ret[site], series=get_ktv_series(keyword, ret[site]['series']))
                 #logger.info(u'KTV 검색어 : %s site : %s 매칭', keyword, site)
                 if manual:
                     continue
