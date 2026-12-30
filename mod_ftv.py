@@ -107,7 +107,7 @@ class ModuleFtv(PluginModuleBase):
                 return jsonify(self.search(req.args.get('keyword'), manual=manual, year=year))
         elif sub == 'info':
             call = req.args.get('call')
-            data = self.info(req.args.get('code'), skip_trans=req.args.get('skip_trans') == '1')
+            data = self.info(req.args.get('code'))
             if call == 'kodi':
                 data = SiteUtil.info_to_kodi(data)
             return jsonify(data)
@@ -138,7 +138,7 @@ class ModuleFtv(PluginModuleBase):
         return ret
 
 
-    def info(self, code, skip_trans=False):
+    def info(self, code):
         logger.debug('FTV info [%s]', code)
         try:
             tmp = code.split('_')
@@ -169,8 +169,7 @@ class ModuleFtv(PluginModuleBase):
                     data = tmdb_info['data']
                     if P.ModelSetting.get_bool('ftv_use_extra_match') and P.ModelSetting.get_bool('ftv_use_extra_season'):
                         self.info_extra_season(data)
-                    if not skip_trans:
-                        self.process_trans('season', data)
+                    self.process_trans('season', data)
                     if P.ModelSetting.get_bool('ftv_use_watcha_review'):
                         self.info_watcha_season_review(data)
                     return data
